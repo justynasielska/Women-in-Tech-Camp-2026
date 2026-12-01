@@ -13,6 +13,38 @@
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/botanical.css">
   <link rel="stylesheet" href="css/responsive.css">
+  <style>
+    .backup-bar {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 999;
+      display: flex;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(49, 88, 69, 0.92);
+      color: #fff;
+      border-radius: 999px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+      font-family: 'Manrope', sans-serif;
+      font-size: 13px;
+      backdrop-filter: blur(6px);
+    }
+    .backup-bar button {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .backup-bar button:hover {
+      background: rgba(255, 255, 255, 0.28);
+    }
+  </style>
 </head>
 <body>
   <div id="sidebarSlot" data-partial="sidebar"></div>
@@ -29,6 +61,63 @@
 
   <div id="modalsSlot" data-partial="modals"></div>
 
+  <div class="backup-bar" aria-label="Kopia zapasowa danych ogrodu">
+    <button type="button" id="exportGardenBtn">Eksportuj dane</button>
+    <button type="button" id="importGardenBtn">Importuj dane</button>
+    <input type="file" id="importGardenInput" accept="application/json" hidden>
+  </div>
+
   <script src="js/partials.js"></script>
+  <script>
+    (function () {
+      const exportBtn = document.getElementById('exportGardenBtn');
+      const importBtn = document.getElementById('importGardenBtn');
+      const importInput = document.getElementById('importGardenInput');
+
+      exportBtn.addEventListener('click', function () {
+        const dump = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          dump[key] = localStorage.getItem(key);
+        }
+        const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const today = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `garden-hub-backup-${today}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      importBtn.addEventListener('click', function () {
+        importInput.click();
+      });
+
+      importInput.addEventListener('change', function (event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              throw new Error('Nieprawidłowy format pliku');
+            }
+            Object.keys(parsed).forEach(function (key) {
+              if (typeof parsed[key] === 'string') {
+                localStorage.setItem(key, parsed[key]);
+              }
+            });
+            location.reload();
+          } catch (err) {
+            alert('Nie udało się wczytać pliku kopii zapasowej.');
+          }
+        };
+        reader.readAsText(file);
+      });
+    })();
+  </script>
 </body>
 </html>
